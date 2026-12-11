@@ -175,7 +175,7 @@ footer{text-align:center;font-size:11px;color:var(--mut);padding:16px}
 <div style="background:#f59e0b;color:#111;text-align:center;font:700 13px system-ui;padding:6px">⚠ AMBIENTE DE PRUEBAS · datos de prueba, no es la app oficial</div>
 <header>
   <div class="hrow">
-    <div class="htitle"><img class="logo" src="../icons/crediclub-wordmark.png?v=1" alt="crediclub"><span class="app">Approvals</span><small id="ver">v1.2.24</small><button id="bForzar" title="Forzar actualización de la app" style="background:none;border:0;padding:0 2px;margin-left:2px;cursor:pointer;font-size:13px;line-height:1;opacity:.85">🔄</button><small id="who" style="display:block;margin:0;opacity:.85"></small></div>
+    <div class="htitle"><img class="logo" src="../icons/crediclub-wordmark.png?v=1" alt="crediclub"><span class="app">Approvals</span><small id="ver">v1.2.25</small><button id="bForzar" title="Forzar actualización de la app" style="background:none;border:0;padding:0 2px;margin-left:2px;cursor:pointer;font-size:13px;line-height:1;opacity:.85">🔄</button><small id="who" style="display:block;margin:0;opacity:.85"></small></div>
     <select id="vista" class="hsel" title="Vista" hidden></select>
     <button class="hbtn" id="bSync" hidden>☁</button>
     <button class="hbtn" id="bImport" hidden>📥 Cargar archivos</button>
@@ -826,7 +826,7 @@ function st(id){
     if(e.mesa){mesa=true;mesaH=true;}
     if(e.t==='reasig'){reasigs++;asesorPrev=e.de;asesorAct=e.a;fAsig=e.f;}
     if(e.t==='rech'){etapa='Rechazado';rech=e.motivo==='Tasa / le pareció caro'?{...e,motivo:'Tasa de interés / le pareció caro'}:e;fprog='';if(e.cat===CAT_MESA){mesa=true;mesaG=true;}}
-    if(e.t==='reac'){etapa=e.etapa;fprog=e.fprog||'';rech=null;reacs++;rechPrev=e.antes||rechPrev;}
+    if(e.t==='reac'){etapa=e.etapa;fprog=e.fprog||'';if(e.deDes)desG=null;else{rech=null;reacs++;rechPrev=e.antes||rechPrev;}}
     if(e.t==='des'){etapa='Desembolsado';desG=e;fprog='';}
     if((e.t==='etapa'||e.t==='repro'||e.t==='reac')&&fprog)open={etapa,fprog};else if(e.t==='des'||e.t==='rech'||sisDesEv)open=null;
     if(e.monto)monto=e.monto;
@@ -1179,7 +1179,7 @@ function evTxt(e){
     case 'com':return ['💬 Comentario','g'];
     case 'reasig':return ['↔ Reasigna: '+e.de+' → '+e.a+' · '+e.motivo,'r'];
     case 'rech':return ['✖ Rechazado · '+e.cat+': '+e.motivo,'x'];
-    case 'reac':return ['↺ Reactivada → '+e.etapa+(e.fprog?' '+fmt(e.fprog):'')+(e.antes?' · estaba rechazada: '+e.antes:''),'g'];
+    case 'reac':return [(e.deDes?'↺ Se quitó el desembolso (marcado por error) → ':'↺ Reactivada → ')+e.etapa+(e.fprog?' '+fmt(e.fprog):'')+(e.antes?' · estaba rechazada: '+e.antes:''),'g'];
     case 'monto':return ['💲 Monto estimado: '+money(e.monto),'g'];
     case 'des':return ['✔ Desembolsado'+(e.monto?' · '+money(e.monto):''),'ok'];
   }return [e.t,''];
@@ -1215,7 +1215,7 @@ function openDetalle(id){
     <button class="btn sec" data-f="reas">↔ Reasignar</button>
     <button class="btn green" data-f="des">✔ Desembolsado</button>
     <button class="btn red" data-f="rech">✖ Rechazar</button>
-  </div>`:`<div class="acts"><button class="btn sec" data-f="com">💬 Agregar comentario</button>${s.cierre==='rech'?`<button class="btn" data-f="reac">↺ Reactivar</button>${s.rech.cat===CAT_SC?'<button class="btn red" data-f="rech">✎ Poner motivo</button>':''}`:''}</div>`}
+  </div>`:`<div class="acts"><button class="btn sec" data-f="com">💬 Agregar comentario</button>${s.cierre==='desPC'?`<button class="btn" data-f="reac">↺ Quitar desembolso</button>`:''}${s.cierre==='rech'?`<button class="btn" data-f="reac">↺ Reactivar</button>${s.rech.cat===CAT_SC?'<button class="btn red" data-f="rech">✎ Poner motivo</button>':''}`:''}</div>`}
 
   <div class="form" id="f-etapa">
     <label>Siguiente paso</label><select id="e_etapa">${etOpts}</select>
@@ -1261,10 +1261,10 @@ function openDetalle(id){
     <div class="row"><button class="btn sec" data-cancel>Cancelar</button><button class="btn green" id="d_ok">Confirmar desembolso</button></div>
   </div>
   <div class="form" id="f-reac">
-    <div class="note">Estaba rechazada${s.rech?': <b>'+esc(s.rech.motivo)+'</b>':''}. El rechazo queda en el historial.</div>
+    <div class="note">${s.cierre==='desPC'?'Estaba marcada como <b>desembolsada</b> (sin confirmar en sistema). La cuenta vuelve a quedar abierta y el registro queda en el historial.':'Estaba rechazada'+(s.rech?': <b>'+esc(s.rech.motivo)+'</b>':'')+'. El rechazo queda en el historial.'}</div>
     <label>Nueva etapa</label><select id="v_etapa">${etOpts}</select>
     <div id="v_fechaW"><label id="v_fechaL">Fecha compromiso</label><input type="date" id="v_fecha" min="${HOY}" value="${addDays(HOY,1)}"></div>
-    <label>¿Por qué se reactiva? (obligatorio)</label><textarea id="v_com" placeholder="Ej. el cliente sí tiene negocio; se vuelve a visitar con el gerente"></textarea>
+    <label>¿Por qué se reactiva? (obligatorio)</label><textarea id="v_com" placeholder="Ej. el cliente sí tiene negocio; se vuelve a visitar con el gerente">${s.cierre==='desPC'?'Se marcó como desembolsado por error.':''}</textarea>
     <div class="err" id="v_err"></div>
     <div class="row"><button class="btn sec" data-cancel>Cancelar</button><button class="btn" id="v_ok">Reactivar</button></div>
   </div>
@@ -1349,7 +1349,7 @@ function openDetalle(id){
       if(cfg.fecha==='req'&&!fecha)return $('#v_err').textContent='Pon la fecha compromiso';
       if(fecha&&fecha<HOY)return $('#v_err').textContent='La fecha no puede ser pasada';
       if(com.length<10)return $('#v_err').textContent='Explica por qué se reactiva (mínimo 10 caracteres)';
-      addEv(id,{t:'reac',etapa,fprog:fecha,com,antes:s.rech?s.rech.motivo:''});done('↺ Cuenta reactivada');
+      if(s.cierre==='desPC'){addEv(id,{t:'reac',etapa,fprog:fecha,com,deDes:true});done('↺ Se quitó el desembolso');}else{addEv(id,{t:'reac',etapa,fprog:fecha,com,antes:s.rech?s.rech.motivo:''});done('↺ Cuenta reactivada');}
     };
   }
   function done(msg){toast('✔ '+msg);reacomoda(id);}
